@@ -4,6 +4,18 @@ All notable changes to the LinkMe Web SDK.
 
 ## Unreleased
 
+## 0.2.16
+
+- Pins the Vite test/build dependency to the patched `8.3.7` release for GHSA-p4f5-76q4-ffq7.
+- Refreshes the rimraf dependency chain to remove the remaining glob/minimatch audit findings.
+- Verifies the package with Node 22/24 CI, cross-browser E2E, packed-consumer smoke tests, and a clean npm audit.
+
+- Bound HTTP fetch/body operations to a configurable 15-second default and expose `cancelPendingRequests()`. Reconfigure, dispose and identity changes cancel pending work; late responses and reentrant lifecycle changes cannot deliver stale routes.
+
+- Preserve optional `navigationAllowed` and suppress routing callbacks/browser launches when false. Accept campaign-only inferred receipts without exposing a CID or private route.
+
+- Preserve additive claim ID, method, confidence, attribution status, payload contract version, and claim policy version in routing payloads.
+
 - Upgrade the build compiler to TypeScript 7.0.2; retain the current Vitest 5 test and coverage toolchain.
 
 ## 0.2.15
