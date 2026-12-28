@@ -36,6 +36,10 @@ export function getLastPayload(): LinkMePayload | null {
     return defaultController.getLastPayload();
 }
 
+export function cancelPendingRequests(): void {
+    defaultController.cancelPendingRequests();
+}
+
 export function dispose(): void {
     defaultController.dispose();
 }
@@ -58,3 +62,19 @@ export class LinkMeWebClient extends LinkMeController {
 }
 
 export default LinkMeWebClient;
+
+/** Parse only the account-return fragment on the customer's own HTTPS page.
+ * Remove the fragment with history.replaceState before loading third-party code.
+ * Send the reference to your signed-in backend, never directly to a management API. */
+export function accountContinuation(url: string, trustedOrigin: string): { continuation: string; cleanUrl: string } | null {
+    try {
+        const u = new URL(url);
+        if (u.protocol !== 'https:' || u.origin !== trustedOrigin || u.username || u.password) return null;
+        const match = /^#linkme=([a-f0-9]{48})$/.exec(u.hash);
+        if (!match) return null;
+        u.hash = '';
+        return { continuation: match[1], cleanUrl: u.href };
+    } catch {
+        return null;
+    }
+}
