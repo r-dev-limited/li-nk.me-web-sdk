@@ -18,12 +18,13 @@ permissions:
 jobs:
   publish:
     name: Publish to npm
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, platform, Linux, X64]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
 
@@ -33,29 +34,14 @@ jobs:
           RELEASE_TAG: ${{ github.event.inputs.tag }}
         shell: bash
         run: |
-          TAG="$RELEASE_TAG"
-          if [[ -z "$TAG" ]]; then
-            echo "Input 'tag' is required." >&2
-            exit 1
-          fi
-          if ! git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag '$TAG' not found. Fetching..." >&2
-            git fetch --tags
-            git rev-parse "$TAG" >/dev/null 2>&1 || {
-              echo "Tag '$TAG' still not found." >&2
-              exit 1
-            }
-          fi
-          git checkout "$TAG"
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          git checkout --detach "refs/tags/$RELEASE_TAG"
 
       - name: Setup Node
         uses: actions/setup-node@v7.0.0
         with:
           node-version-file: '.nvmrc'
           registry-url: https://registry.npmjs.org
-
-      - name: Ensure latest npm for trusted publishing
-        run: npm install -g npm@latest
 
       - name: Verify tag matches package version
         shell: bash
@@ -113,7 +99,8 @@ jobs:
       - name: Smoke test packed consumer
         run: |
           archive=$(npm pack --silent --ignore-scripts)
-          consumer=$(mktemp -d)
+          consumer=$(mktemp -d "$RUNNER_TEMP/linkme-consumer.XXXXXXXX")
+          trap 'rm -rf "$consumer"' EXIT
           printf '{"type":"module","dependencies":{"@li-nk.me/web-sdk":"file:%s"}}\n' "$GITHUB_WORKSPACE/$archive" > "$consumer/package.json"
           npm install --prefix "$consumer" --ignore-scripts --no-audit --no-fund
           (cd "$consumer" && node --input-type=module -e "const m=await import('@li-nk.me/web-sdk'); if(typeof m.LinkMeWebClient !== 'function') throw new Error('LinkMeWebClient export missing')")

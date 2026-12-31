@@ -5,10 +5,14 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: test (${{ matrix.major }})
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, platform, Linux, X64]
     strategy:
       matrix:
         include:
@@ -18,6 +22,8 @@ jobs:
             major: 24
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: ${{ matrix.node }}
@@ -34,7 +40,8 @@ jobs:
       - name: Smoke test the packed consumer
         run: |
           archive=$(npm pack --silent --ignore-scripts)
-          consumer=$(mktemp -d)
+          consumer=$(mktemp -d "$RUNNER_TEMP/linkme-consumer.XXXXXXXX")
+          trap 'rm -rf "$consumer"' EXIT
           printf '{"type":"module","dependencies":{"@li-nk.me/web-sdk":"file:%s"}}\n' "$GITHUB_WORKSPACE/$archive" > "$consumer/package.json"
           npm install --prefix "$consumer" --ignore-scripts --no-audit --no-fund
           (cd "$consumer" && node --input-type=module -e "const m=await import('@li-nk.me/web-sdk'); if(typeof m.LinkMeWebClient !== 'function') throw new Error('LinkMeWebClient export missing'); console.log('packed-esm-ok')")
